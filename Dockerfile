@@ -214,7 +214,8 @@ RUN touch Launch.sh \
     && tee -a Launch.sh <<< '-monitor stdio \' \
     && tee -a Launch.sh <<< '-boot menu=on \' \
     && tee -a Launch.sh <<< '-vga vmware \' \
-    && tee -a Launch.sh <<< '${EXTRA:-}'
+    && tee -a Launch.sh <<< 'GVT_ARGS="" ; if [[ -n "${GVT_MDEV_UUID:-}" ]]; then GVT_ARGS="-device vfio-pci,sysfsdev=/sys/bus/mdev/devices/${GVT_MDEV_UUID},addr=${GVT_PCI_ADDR:-06.0},display=${GVT_DISPLAY:-off}${GVT_IGD_OPREGION:+,x-igd-opregion=on}${GVT_ROMFILE:+,romfile=${GVT_ROMFILE}}" ; fi' \
+    && tee -a Launch.sh <<< '${GVT_ARGS:-} ${EXTRA:-}'
 
 # docker exec containerid mv ./Launch-nopicker.sh ./Launch.sh
 # This is now a legacy command.
@@ -293,6 +294,19 @@ ENV BASESYSTEM_FORMAT=qcow2
 ENV BOOT_ARGS=
 
 ENV BOOTDISK=
+
+# Intel GVT-g mediated vGPU passthrough (optional, runtime).
+# Set GVT_MDEV_UUID to the UUID of a GVT-g mdev instance on the host to
+# attach it, e.g. -e GVT_MDEV_UUID=<uuid>. The container also needs the
+# VFIO devices, e.g.:
+#   --device /dev/vfio/vfio --device /dev/vfio/<group> \
+#   -v /sys/bus/mdev/devices:/sys/bus/mdev/devices:ro
+# See README "Intel iGPU passthrough (GVT-g)".
+ENV GVT_MDEV_UUID=
+ENV GVT_PCI_ADDR=06.0
+ENV GVT_DISPLAY=off
+ENV GVT_IGD_OPREGION=
+ENV GVT_ROMFILE=
 
 # edit the CPU that is being emulated
 ENV CPU=Penryn
