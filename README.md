@@ -499,6 +499,62 @@ Naked Auto: same as above but with `-e USERNAME` & `-e PASSWORD` and `-e OSX_COM
 
 [![https://img.shields.io/docker/image-size/sickcodes/docker-osx/naked-auto?label=sickcodes%2Fdocker-osx%3Anaked-auto](https://img.shields.io/docker/image-size/sickcodes/docker-osx/naked-auto?label=sickcodes%2Fdocker-osx%3Anaked-auto)](https://hub.docker.com/r/sickcodes/docker-osx/tags?page=1&ordering=last_updated)
 
+## Intel iGPU passthrough (GVT-g)
+
+On machines whose only GPU is the Intel integrated GPU (typical laptops), you can pass
+the iGPU into the VM using [GVT-g](https://wiki.archlinux.org/index.php/Intel_GVT-g)
+(mediated GPU virtualization) — the host keeps using the iGPU for its own display.
+
+1. Enable GVT-g on the host (kernel command line): `intel_iommu=on iommu=pt i915.enable_gvt=1`,
+   then create a mediated device instance:
+
+   ```bash
+   # pick any UUID and a supported type, e.g. i915-GVTg_V5_8
+   echo '<MDEV_UUID>' | sudo tee /sys/class/mdev_bus/<IGPU_BDF>/mdev_supported_types/i915-GVTg_V5_8/create
+   ```
+
+2. Run the container with the VFIO devices and the GVT environment variables:
+
+   ```bash
+   docker run -it \
+       --device /dev/kvm \
+       --device /dev/vfio/vfio \
+       --device /dev/vfio/<VFIO_GROUP> \
+       -v /sys/bus/mdev/devices:/sys/bus/mdev/devices:ro \
+       -e GVT_MDEV_UUID=<MDEV_UUID> \
+       -e RAM=8 \
+       -e SMP=8 \
+       -e CORES=4 \
+       -e EXTRA='-display gtk,gl=on' \
+       -v /tmp/.X11-unix:/tmp/.X11-unix \
+       -e DISPLAY=:0 \
+       sickcodes/docker-osx:ventura
+   ```
+
+   `<VFIO_GROUP>` is the group number that appears in `/dev/vfio/` after creating the mdev.
+
+Environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GVT_MDEV_UUID` | *(empty, disabled)* | UUID of the mdev instance. When set, adds `-device vfio-pci,sysfsdev=/sys/bus/mdev/devices/<uuid>,...` to QEMU |
+| `GVT_PCI_ADDR` | `06.0` | PCI slot of the vGPU (must match your OpenCore `DeviceProperties` injection, e.g. `PciRoot(0x0)/Pci(0x6,0x0)`) |
+| `GVT_DISPLAY` | `off` | `on` shows the vGPU scanout via dmabuf (needs a GL-capable display) |
+| `GVT_IGD_OPREGION` | *(empty)* | when set, adds `x-igd-opregion=on` |
+| `GVT_ROMFILE` | *(empty)* | path to an i915ovmf ROM inside the container; when set, adds `romfile=...` |
+
+Notes:
+
+- `GVT_DISPLAY=on` + `GVT_IGD_OPREGION=1` + `GVT_ROMFILE=/path/i915ovmf.rom`
+  (ROM from [patmagauran/i915ovmfPkg](https://github.com/patmagauran/i915ovmfPkg))
+  gives a UEFI boot display on the vGPU with the QEMU 9 shipped in these images.
+  On newer host QEMU (>= 10/11), leave `GVT_IGD_OPREGION`/`GVT_ROMFILE` empty,
+  otherwise OVMF can hang at boot.
+- macOS enumerates the GPU, but there is **no QE/CI acceleration** on a mediated GPU
+  (upstream issue [acidanthera/bugtracker#1914](https://github.com/acidanthera/bugtracker/issues/1914)).
+- For the OpenCore `DeviceProperties` injection and a full walkthrough, see
+  [Vault042/Docker-OSX-GVT-g](https://github.com/Vault042/Docker-OSX-GVT-g).
+
 ## Capabilities
 - use iPhone OSX KVM on Linux using [usbfluxd](https://github.com/corellium/usbfluxd)!
 - macOS Monterey VM on Linux!
@@ -511,6 +567,7 @@ Naked Auto: same as above but with `-e USERNAME` & `-e PASSWORD` and `-e OSX_COM
 - runs on top of QEMU + KVM
 - supports Big Sur, custom images, Xvfb headless mode
 - you can clone your container with `docker commit`
+- Intel iGPU passthrough via GVT-g (see [above](#intel-igpu-passthrough-gvt-g))
 
 ### Requirements
 
