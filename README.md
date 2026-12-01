@@ -619,6 +619,9 @@ sudo apt install qemu qemu-kvm libvirt-clients libvirt-daemon-system bridge-util
 
 # CENTOS RHEL FEDORA
 sudo yum install libvirt qemu-kvm
+
+# OPENSUSE
+sudo zypper install qemu libvirt dnsmasq virt-manager bridge-utils flex bison iptables ovmf
 ```
 
 Then, enable libvirt and load the KVM kernel module:
@@ -868,6 +871,9 @@ sudo apt install x11-xserver-utils
 
 # CENTOS RHEL FEDORA
 sudo yum install xorg-x11-server-utils
+
+# OPENSUSE
+sudo zypper install xhost
 
 # then run
 xhost +
@@ -1258,6 +1264,9 @@ apt install libguestfs -y
 
 # RHEL FEDORA CENTOS
 yum install libguestfs -y
+
+# OPENSUSE
+zypper install libguestfs
 ```
 
 Inside the `./custom` folder you will find `4` scripts.
